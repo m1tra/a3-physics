@@ -41,11 +41,14 @@ def derivatives(
     x, y, speed_x, speed_y, omega = state
 
     velocity = np.array([speed_x, speed_y])
+    
+    distance = np.sqrt(x**2 + y**2)
 
     model = Model(
         mass_centre_velocity=velocity,
         ang_speed=omega,
-        params=params
+        params=params,
+        distance=distance
     )
 
     force, torque = model.calculate_friction(

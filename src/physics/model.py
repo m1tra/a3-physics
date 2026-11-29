@@ -13,17 +13,27 @@ class Model:
         mass_centre_velocity: Vector,
         ang_speed: float,
         params: SimulationParams,
+        distance: float
     ):
         self.params = params
 
         self.mass = params.mass
         self.small_radius = params.small_radius
         self.mass_centre_height = params.mass_centre_height
+        
+        self.distance = distance
 
         self.mass_centre_velocity = np.asarray(
             mass_centre_velocity, dtype=float
         )
         self.ang_speed = ang_speed
+        
+        
+    def get_effective_mu0(self) -> float:
+        p = self.params
+        if p.sweep_start <= self.distance <= p.sweep_end:
+            return p.mu0 * (1.0 - p.sweep_reduction)
+        return p.mu0
 
     def velocity_local(self, phi: float) -> Vector:
         e_tau = np.array([-np.sin(phi), np.cos(phi)])
@@ -42,7 +52,7 @@ class Model:
 
         modifier = (
             1
-            + 2 * self.params.mu0
+            + 2 * self.get_effective_mu0()
             * self.mass_centre_height
             / self.small_radius
             * np.cos(phi)
@@ -60,7 +70,7 @@ class Model:
 
         asymmetry_factor = 1 - p.beta * np.cos(phi)
 
-        return p.mu0 * speed_factor * asymmetry_factor
+        return self.get_effective_mu0() * speed_factor * asymmetry_factor
 
     def normalized_velocity_local(self, u_vec: Vector) -> Vector:
         u_s = self.params.u_s

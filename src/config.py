@@ -18,3 +18,7 @@ class SimulationParams:
     dt_max: float = 0.05
     stop_velocity: float = 1e-4
     g: float = 9.8
+    
+    sweep_start: float = 50   
+    sweep_end: float = 100
+    sweep_reduction: float = 0.20
