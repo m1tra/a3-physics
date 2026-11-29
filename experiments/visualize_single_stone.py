@@ -5,19 +5,14 @@ from visualization.animation import animate_trajectory
 from visualization.plots import plot_trajectory_parameters
 
 from simulation.single_stone import simulate_single_stone
-from numerics.quadrature import integrate_simpson
+from numerics.quadrature import integrate_simpson, integrate_trapezoidal, integrate_gauss_legendre
 from config import SimulationParams
 
 
-# Physical parameters
 params = SimulationParams()
 
-# Moment of inertia
-inertia = params.inertia  # Use your actual inertia parameter
-
-# Initial conditions
-v0 = 1
-theta0 = np.deg2rad(5.0)
+v0 = 1.55
+theta0 = np.deg2rad(0)
 omega0 = 1.0
 
 initial_state = np.array([
@@ -33,11 +28,10 @@ initial_state = np.array([
 trajectory = simulate_single_stone(
     initial_state=initial_state,
     params=params,
-    inertia=inertia,
-    quadrature_method=integrate_simpson,
+    quadrature_method=integrate_trapezoidal,
     n_steps=100,
-    dt=1,
-    max_time=60.0
+    step_init=0.01,
+    max_time=30.0
 )
 
 

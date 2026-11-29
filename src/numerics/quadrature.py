@@ -2,10 +2,9 @@ import numpy as np
 
 def integrate_trapezoidal(func, a: float, b: float, n: int) -> float:
     if n <= 0:
-        raise ValueError("Количество разбиений n должно быть > 0")
+        raise ValueError("n must be > 0")
 
     h = (b - a) / n
-    
     x = np.linspace(a, b, n + 1)
     y = np.array([func(xi) for xi in x])
     
@@ -13,8 +12,8 @@ def integrate_trapezoidal(func, a: float, b: float, n: int) -> float:
 
 def integrate_simpson(func, a: float, b: float, n: int) -> float:
     if n <= 0:
-        raise ValueError("Количество разбиений n должно быть > 0")
-    if n % 2 != 0:
+        raise ValueError("n must be > 0")
+    if n % 2 != 0: # requires an even number of divisions
         n += 1 
         
     h = (b - a) / n

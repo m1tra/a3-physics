@@ -2,11 +2,13 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.patches import Circle
 
+from simulation.single_stone import Trajectory
+
 from visualization.rink import setup_rink
 
 
 def animate_trajectory(
-    trajectory,
+    trajectory : Trajectory,
     stone_radius,
     house_center,
     house_radius,
@@ -78,7 +80,7 @@ def animate_trajectory(
     animation = FuncAnimation(
         fig,
         update,
-        frames=len(trajectory.t),
+        frames=len(trajectory.time),
         interval=interval,
         blit=True
     )

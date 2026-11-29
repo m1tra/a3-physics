@@ -1,48 +1,48 @@
 import numpy as np
 
-def rk4_step(func, t: float, y: np.ndarray, h: float) -> np.ndarray:
-    k1 = func(t, y)
-    k2 = func(t + h/2.0, y + h/2.0 * k1)
-    k3 = func(t + h/2.0, y + h/2.0 * k2)
-    k4 = func(t + h, y + h * k3)
-    return y + (h / 6.0) * (k1 + 2*k2 + 2*k3 + k4)
+def rk4_step(func, state: np.ndarray, step: float) -> np.ndarray:
+    k1 = func(state)
+    k2 = func(state + step/2.0 * k1)
+    k3 = func(state + step/2.0 * k2)
+    k4 = func(state + step * k3)
+    return state + (step / 6.0) * (k1 + 2*k2 + 2*k3 + k4)
 
 
-def integrate_adaptive_rk4(func, y0: np.ndarray, t0: float, t_end: float, 
-                           h_init: float, tol: float, 
-                           h_min: float = 1e-8, h_max: float = 0.1,
+def integrate_adaptive_rk4(func, state_init: np.ndarray, time_start: float, time_end: float, 
+                           step_init: float, tol: float, 
+                           step_min: float = 1e-8, step_max: float = 0.1,
                            stop_criterion=None):
-    t = t0
-    y = np.array(y0, dtype=float)
-    h = h_init
+    time = time_start
+    state = np.array(state_init, dtype=float)
+    step = step_init
     
-    t_history = [t]
-    y_history = [y.copy()]
+    t_history = [time]
+    state_history = [state.copy()]
     
-    while t < t_end:
-        if stop_criterion is not None and stop_criterion(y, t):
-            print(f"[Интегратор] Сработал критерий остановки при t = {t:.4f}")
+    while time < time_end:
+        if stop_criterion is not None and stop_criterion(state):
+            print(f"Stop criterion at t = {time:.4f}")
             break
 
-        if t + h > t_end:
-            h = t_end - t
+        if time + step > time_end:
+            step = time_end - time
             
-        y_full = rk4_step(func, t, y, h)
+        state_full_step = rk4_step(func, state, step)
         
-        y_half = rk4_step(func, t, y, h/2.0)
-        y_half_full = rk4_step(func, t + h/2.0, y_half, h/2.0)
+        state_half_step = rk4_step(func, state, step/2.0)
+        state_full_step_via_half = rk4_step(func, state_half_step, step/2.0)
  
-        error_est = np.linalg.norm(y_full - y_half_full)
+        error_est = np.linalg.norm(state_full_step - state_full_step_via_half)
         
-        if error_est < tol or h <= h_min:
-            y = y_half_full
-            t += h
-            t_history.append(t)
-            y_history.append(y.copy())
+        if error_est < tol or step <= step_min:
+            state = state_full_step_via_half
+            time += step
+            t_history.append(time)
+            state_history.append(state.copy())
             
-            if error_est < tol * 1e-4:
-                h = min(h * 2.0, h_max)
+            if error_est < tol * 1e-4: # if error is too small
+                step = min(step * 2.0, step_max) # increase the step
         else:
-            h = max(h * 0.5, h_min)
+            step = max(step * 0.5, step_min)
 
-    return np.array(t_history), np.array(y_history)
+    return np.array(t_history), np.array(state_history)

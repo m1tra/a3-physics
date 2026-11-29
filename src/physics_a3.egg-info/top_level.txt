@@ -1,5 +1,0 @@
-analysis
-numerics
-physics
-simulation
-visualization

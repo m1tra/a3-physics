@@ -7,8 +7,8 @@ import numpy as np
 class StoneState:
     x: float
     y: float
-    vx: float
-    vy: float
+    velocity_x: float
+    velocity_y: float
     omega: float
 
     @property
@@ -17,7 +17,7 @@ class StoneState:
 
     @property
     def velocity(self):
-        return np.array([self.vx, self.vy])
+        return np.array([self.velocity_x, self.velocity_y])
 
     @property
     def speed(self):
@@ -27,7 +27,7 @@ class StoneState:
         return np.array([
             self.x,
             self.y,
-            self.vx,
-            self.vy,
+            self.velocity_x,
+            self.velocity_y,
             self.omega,
         ], dtype=float)

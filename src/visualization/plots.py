@@ -1,10 +1,11 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
+from simulation.single_stone import Trajectory
 
-def plot_trajectory_parameters(trajectory):
+def plot_trajectory_parameters(trajectory: Trajectory):
     speed = np.sqrt(
-        trajectory.vx**2 + trajectory.vy**2
+        trajectory.speed_x**2 + trajectory.speed_y**2
     )
 
     lateral = trajectory.y - trajectory.y[0]
@@ -15,15 +16,15 @@ def plot_trajectory_parameters(trajectory):
         sharex=True
     )
 
-    axes[0].plot(trajectory.t, speed)
+    axes[0].plot(trajectory.time, speed)
     axes[0].set_ylabel("Speed v [m/s]")
     axes[0].grid()
 
-    axes[1].plot(trajectory.t, trajectory.omega)
+    axes[1].plot(trajectory.time, trajectory.omega)
     axes[1].set_ylabel("Angular velocity ω [rad/s]")
     axes[1].grid()
 
-    axes[2].plot(trajectory.t, lateral)
+    axes[2].plot(trajectory.time, lateral)
     axes[2].set_ylabel("Lateral displacement [m]")
     axes[2].set_xlabel("Time [s]")
     axes[2].grid()
