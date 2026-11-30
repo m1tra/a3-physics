@@ -1,0 +1,3 @@
+method,success,speed_m_s,angle_rad,position_error_m,simulation_evaluations,collision_count,runtime_seconds,failure
+Newton (finite-difference Jacobian),True,2.744044100799934,1.018705226912439e-15,0.0007966906898003723,15,1,33.111625400022604,
+Broyden (rank-one Jacobian updates),True,2.707678697225521,-1.9927309587249207e-14,0.006462688066752431,8,1,15.570145700010471,
