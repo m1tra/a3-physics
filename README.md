@@ -69,7 +69,6 @@ README с инструкцией, как воспроизвести каждый
 - [Что должно получиться](#что-должно-получиться)
 - [Проверки](#проверки)
 - [Визуализация](#визуализация)
-- [Структура проекта](#структура-проекта)
 
 # Зачем это
 
@@ -254,70 +253,3 @@ python experiments\sweeping_analysis.py
 
 Дорожка с домом и камнями, анимация камня и рядом траектория стакана; полярная диаграмма
 на кольце: векторы скорости точек и силы трения; графики $v(t)$, $\omega (t)$ и бокового смещения; веер конечных положений камня при разных вариантах работы щётками.
-
-# Структура проекта
-
-```
-a3_physics/
-│
-├── README.md
-├── pyproject.toml
-├── requirements.txt
-│
-├── src/
-│   ├── __init__.py
-│   ├── config.py
-│   │
-│   ├── physics/
-│   │   ├── __init__.py
-│   │   ├── model.py
-│   │   ├── stone.py
-│   │   ├── collision.py
-│   │   └── sweeping.py
-│   │
-│   ├── numerics/
-│   │   ├── __init__.py
-│   │   ├── quadrature.py
-│   │   ├── integrator.py
-│   │   ├── root_finding.py
-│   │   └── shooting.py
-│   │
-│   ├── simulation/
-│   │   ├── __init__.py
-│   │   ├── single_stone.py
-│   │   ├── multi_stone.py
-│   │   └── trajectory.py
-│   │
-│   ├── analysis/
-│   │   ├── __init__.py
-│   │   ├── convergence.py
-│   │   ├── energy.py
-│   │   ├── sensitivity.py
-│   │   └── metrics.py
-│   │
-│   └── visualization/
-│       ├── __init__.py
-│       ├── plots.py
-│       ├── animation.py
-│       └── rink.py
-│
-├── experiments/
-│   ├── quadrature_comparison.py
-│   ├── timestep_convergence.py
-│   ├── sweep_beta.py
-│   ├── sweep_spin.py
-│   ├── sweeping_analysis.py
-│   ├── shooting_experiment.py
-│   ├── shooting_method_comparison.py
-│   ├── integrator_order.py
-│   └── energy_balance.py
-│
-├── tests/
-│   ├── test_quadrature.py
-│   ├── test_forces.py
-│   ├── test_symmetry.py
-│   ├── test_energy.py
-│   ├── test_integrator.py
-│   └── test_collision.py
-
-```
