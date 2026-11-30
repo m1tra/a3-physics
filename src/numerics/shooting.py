@@ -24,10 +24,6 @@ class ShootingSolution:
 
 def calculate_jacobian(func, q, eps=1e-5):
     q = np.asarray(q, dtype=float)
-    if q.ndim != 1:
-        raise ValueError("q must be a one-dimensional array")
-    if eps <= 0:
-        raise ValueError("eps must be positive")
 
     f0 = np.asarray(func(q), dtype=float)
     J = np.zeros((f0.size, q.size))
@@ -47,22 +43,9 @@ def calculate_jacobian(func, q, eps=1e-5):
 
 def newton_method(func, q0, tol=1e-5, max_iter=30):
     q = np.array(q0, dtype=float)
-    if q.ndim != 1 or q.size == 0:
-        raise ValueError("q0 must be a non-empty one-dimensional array")
-    if tol <= 0:
-        raise ValueError("tol must be positive")
-    if max_iter < 1:
-        raise ValueError("max_iter must be at least 1")
-    if q[0] <= 0:
-        raise ValueError("the first parameter in q0 must be positive")
 
     for iteration in range(max_iter):
         F = np.asarray(func(q), dtype=float)
-        if F.ndim != 1 or F.size != q.size:
-            raise ValueError("func must return a vector matching q0's shape")
-        if not np.all(np.isfinite(F)):
-            raise RuntimeError("Function returned non-finite residuals")
-
         if np.linalg.norm(F) < tol:
             return q
 
@@ -101,22 +84,9 @@ def newton_method(func, q0, tol=1e-5, max_iter=30):
 
 
 def broyden_method(func, q0, tol=1e-5, max_iter=30, eps=1e-5):
-    """Solve a square nonlinear system with Broyden's first method."""
     q = np.asarray(q0, dtype=float).copy()
-    if q.ndim != 1 or q.size == 0:
-        raise ValueError("q0 must be a non-empty one-dimensional array")
-    if tol <= 0 or eps <= 0:
-        raise ValueError("tol and eps must be positive")
-    if max_iter < 1:
-        raise ValueError("max_iter must be at least 1")
-    if q[0] <= 0:
-        raise ValueError("the first parameter in q0 must be positive")
-
+   
     residual = np.asarray(func(q), dtype=float)
-    if residual.ndim != 1 or residual.size != q.size:
-        raise ValueError("func must return a vector matching q0's shape")
-    if not np.all(np.isfinite(residual)):
-        raise RuntimeError("Function returned non-finite residuals")
     if np.linalg.norm(residual) < tol:
         return q
 
@@ -173,10 +143,6 @@ def broyden_method(func, q0, tol=1e-5, max_iter=30, eps=1e-5):
 def _minimum_distance_to_path(path, point):
     path = np.asarray(path, dtype=float)
     point = np.asarray(point, dtype=float)
-    if path.ndim != 2 or path.shape[1] != 2 or path.shape[0] == 0:
-        raise ValueError("path must have shape (n, 2) with n >= 1")
-    if point.shape != (2,):
-        raise ValueError("obstacle positions must have shape (2,)")
     if path.shape[0] == 1:
         return float(np.linalg.norm(path[0] - point))
 
@@ -217,50 +183,20 @@ def shoot_to_target(
     collision_step=None,
     root_solver=newton_method,
 ):
-    """Find launch speed and angle for a delivery or take-out shot.
-
-    The angle is measured in radians counterclockwise from the positive x-axis.
-    Obstacle positions are initial centers of stones participating in the
-    collision-aware simulation. ``target_stone_index`` selects which obstacle
-    stone's final position the Newton solve should match.
-    """
     start = np.asarray(start_position, dtype=float)
     target = np.asarray(target_position, dtype=float)
     guess = np.asarray(launch_guess, dtype=float)
     obstacles = np.asarray(obstacle_positions, dtype=float)
 
-    if start.shape != (2,) or target.shape != (2,):
-        raise ValueError("start_position and target_position must have shape (2,)")
-    if guess.shape != (2,) or guess[0] <= 0:
-        raise ValueError("launch_guess must be [positive_speed, angle]")
-    if not np.all(np.isfinite(start)) or not np.all(np.isfinite(target)):
-        raise ValueError("start and target positions must be finite")
-    if not np.all(np.isfinite(guess)) or not np.isfinite(initial_omega):
-        raise ValueError("launch parameters must be finite")
     if obstacles.size == 0:
         obstacles = np.empty((0, 2), dtype=float)
     elif obstacles.ndim == 1 and obstacles.shape == (2,):
         obstacles = obstacles.reshape(1, 2)
-    elif obstacles.ndim != 2 or obstacles.shape[1] != 2:
-        raise ValueError("obstacle_positions must have shape (n, 2)")
-    if not np.all(np.isfinite(obstacles)):
-        raise ValueError("obstacle positions must be finite")
-    if target_stone_index is not None:
-        if not isinstance(target_stone_index, (int, np.integer)):
-            raise ValueError("target_stone_index must be an integer")
-        if target_stone_index < 0 or target_stone_index >= obstacles.shape[0]:
-            raise ValueError("target_stone_index must identify an obstacle stone")
 
     clearance_radius = (
         params.outer_radius if stone_radius is None else float(stone_radius)
     )
-    if clearance_radius <= 0:
-        raise ValueError("stone_radius must be positive")
-    if position_tolerance <= 0:
-        raise ValueError("position_tolerance must be positive")
-    if collision_step is not None and collision_step <= 0:
-        raise ValueError("collision_step must be positive")
-
+  
     last_evaluation = {
         "parameters": None,
         "trajectory": None,
