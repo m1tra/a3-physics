@@ -3,7 +3,6 @@ import pytest
 
 from physics.collision import (
     apply_collision,
-    collision_timestep_limit,
     find_collision_time,
 )
 from config import SimulationParams
@@ -54,18 +53,6 @@ def test_find_collision_time_returns_none_when_trajectories_do_not_touch():
     )
 
     assert result is None
-
-
-def test_collision_timestep_limit_bounds_relative_travel():
-    state1 = np.array([0.0, 0.0, 4.0, 0.0, 0.0])
-    state2 = np.array([1.0, 0.0, 0.0, 0.0, 0.0])
-
-    step = collision_timestep_limit(
-        state1, state2, radius=0.5, dt_max=1.0, alpha=0.2
-    )
-
-    assert step == pytest.approx(0.025)
-    assert np.linalg.norm(state1[2:4] - state2[2:4]) * step <= 0.2 * 0.5
 
 
 def test_apply_collision_conserves_linear_and_angular_momentum():

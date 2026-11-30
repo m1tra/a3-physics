@@ -27,22 +27,6 @@ def find_collision_time(
     n_samples=16,
     tolerance=1e-9,
 ):
-    """Find the first contact time within a step, including pass-throughs.
-
-    ``advance1`` and ``advance2`` must return each stone's state after
-    ``tau`` seconds from the state at time ``t``. The first-contact bracket
-    is found by minimizing the gap within each sampled subinterval, then
-    refined with bisection.
-    """
-    if dt <= 0:
-        raise ValueError("dt must be positive")
-    if radius <= 0:
-        raise ValueError("radius must be positive")
-    if n_samples < 1:
-        raise ValueError("n_samples must be at least 1")
-    if tolerance <= 0:
-        raise ValueError("tolerance must be positive")
-
     def states_at(tau):
         s1 = advance1(state1, t, tau)
         s2 = advance2(state2, t, tau)
@@ -54,13 +38,13 @@ def find_collision_time(
 
     g0 = gap(0.0)
 
-    if g0 <= 0:
+    if g0 <= 0: # if gap<0 -- it was handled before
         return None
 
     times = np.linspace(0.0, dt, 2 * n_samples + 1)
     gaps = np.array([gap(sample_time) for sample_time in times])
 
-    def refine_contact(left, right):
+    def refine_contact(left, right): # binary search for the contact
         while right - left > tolerance:
             middle = 0.5 * (left + right)
             if gap(middle) > 0:
@@ -71,17 +55,18 @@ def find_collision_time(
         s1, s2 = states_at(collision_time)
         return collision_time, s1, s2
 
-    # Sampled sign changes give a direct, cheap bracket for first contact.
+    # step 1: try to get contact using times
     for index in range(1, len(times)):
         if gaps[index] <= 0:
             return refine_contact(times[index - 1], times[index])
 
-    # For nearly straight motion, the relative-velocity projection finds a
-    # narrow pass-through even when no uniform sample lands inside the impact.
+    # step 2: try to get contact. Consider movement of only one stone
     relative_position = np.asarray(state2[:2]) - np.asarray(state1[:2])
     relative_velocity = np.asarray(state2[2:4]) - np.asarray(state1[2:4])
     relative_speed_squared = float(np.dot(relative_velocity, relative_velocity))
     if relative_speed_squared > 0:
+        # find time when stone 1 was close the most to stone 2
+        # using d²(t) = |r + v·t|²
         closest_time = float(np.clip(
             -np.dot(relative_position, relative_velocity) / relative_speed_squared,
             0.0,
@@ -89,45 +74,6 @@ def find_collision_time(
         ))
         if closest_time > 0 and gap(closest_time) <= 0:
             return refine_contact(0.0, closest_time)
-
-    local_minima = [
-        index
-        for index in range(1, len(times) - 1)
-        if gaps[index] <= gaps[index - 1] and gaps[index] <= gaps[index + 1]
-    ]
-    golden_ratio = (np.sqrt(5.0) - 1.0) / 2.0
-
-    for index in local_minima:
-        left = times[index - 1]
-        right = times[index + 1]
-        x1 = right - golden_ratio * (right - left)
-        x2 = left + golden_ratio * (right - left)
-        f1 = gap(x1)
-        f2 = gap(x2)
-
-        while right - left > tolerance:
-            if f1 <= f2:
-                right = x2
-                x2 = x1
-                f2 = f1
-                x1 = right - golden_ratio * (right - left)
-                f1 = gap(x1)
-            else:
-                left = x1
-                x1 = x2
-                f1 = f2
-                x2 = left + golden_ratio * (right - left)
-                f2 = gap(x2)
-
-        minimum_time = 0.5 * (left + right)
-        if gap(minimum_time) > 0:
-            continue
-
-        bracket_left = times[index - 1]
-        bracket_right = minimum_time
-        if gap(bracket_left) <= 0:
-            continue
-        return refine_contact(bracket_left, bracket_right)
 
     return None
 
@@ -139,7 +85,6 @@ def collision_timestep_limit(
     dt_max,
     alpha=0.25,
 ):
-    """Limit a step so relative motion is at most ``alpha * radius``."""
     if radius <= 0:
         raise ValueError("radius must be positive")
     if dt_max <= 0:
@@ -175,16 +120,8 @@ def apply_collision(
     restitution,
     mu_hit,
 ):
-    """Apply a frictional impact to two five-component stone states."""
     s1 = state1.copy()
     s2 = state2.copy()
-
-    if s1.shape[0] < 5 or s2.shape[0] < 5:
-        raise ValueError("stone states must contain [x, y, vx, vy, omega]")
-    if mass1 <= 0 or mass2 <= 0 or inertia1 <= 0 or inertia2 <= 0:
-        raise ValueError("masses and moments of inertia must be positive")
-    if radius <= 0 or restitution < 0 or mu_hit < 0:
-        raise ValueError("radius, restitution, and mu_hit must be non-negative")
 
     r1 = s1[:2]
     r2 = s2[:2]
@@ -193,8 +130,7 @@ def apply_collision(
     v2 = s2[2:4]
 
     center_distance = np.linalg.norm(r2 - r1)
-    if center_distance == 0:
-        raise ValueError("collision normal is undefined for coincident centers")
+    
     n = (r2 - r1) / center_distance
     tangent = np.array([-n[1], n[0]])
 
