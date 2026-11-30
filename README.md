@@ -2,6 +2,8 @@
 
 - Лучшие друзья: Илья и Влад
 
+Материалы к защите: [презентация](presentation/curling_defense.pptx) и [шпаргалка докладчика](presentation/speaker_notes.md).
+
 ---
 
 <!--
