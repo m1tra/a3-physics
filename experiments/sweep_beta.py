@@ -45,13 +45,13 @@ def main():
         [row["lateral_displacement_m"] for row in rows],
         marker="o",
     )
-    axis.axhspan(1.0, 1.5, color="green", alpha=0.15, label="Target band")
+    axis.axhspan(1.0, 1.5, color="green", alpha=0.15, label="Ориентир: 1–1,5 м")
     axis.axhline(TARGET_LATERAL_DISPLACEMENT, color="green", linestyle="--")
-    axis.set_xlabel("Asymmetry parameter β")
-    axis.set_ylabel("Final lateral displacement [m]")
+    axis.set_xlabel("Параметр асимметрии β")
+    axis.set_ylabel("Боковое смещение [м]")
     axis.set_title(
-        f"Calibrating β (v₀={INITIAL_SPEED:g} m/s, "
-        f"ω₀={INITIAL_OMEGA:g} rad/s)"
+        f"Смещение при разных β (v₀={INITIAL_SPEED:g} м/с, "
+        f"ω₀={INITIAL_OMEGA:g} рад/с)"
     )
     axis.grid(True, alpha=0.3)
     axis.legend()
@@ -71,7 +71,7 @@ def main():
         f"lateral displacement={best['lateral_displacement_m']:.4f} m"
     )
     if not 1.0 <= best["lateral_displacement_m"] <= 1.5:
-        print("The sampled beta values did not reach the 1.0-1.5 m target band.")
+        print("Selected beta values did not reach the 1.0-1.5 m target range.")
 
 
 if __name__ == "__main__":
