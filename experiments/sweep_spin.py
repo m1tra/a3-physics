@@ -43,29 +43,18 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
 
-    figure, axes = plt.subplots(1, 2, figsize=(12, 5))
-    axes[0].plot(
-        [row["initial_omega_rad_s"] for row in rows],
-        [row["lateral_displacement_m"] for row in rows],
-        marker="o",
-    )
-    axes[0].set_xlabel("Initial angular speed [rad/s]")
-    axes[0].set_ylabel("Final lateral displacement [m]")
-    axes[0].set_title(f"Side drift (beta={ASYMMETRY_BETA:g})")
-    axes[0].grid(True, alpha=0.3)
-
-    axes[1].plot(
+    figure, axis = plt.subplots(figsize=(8, 5))
+    axis.plot(
         [row["total_rotations"] for row in rows],
         [row["lateral_displacement_m"] for row in rows],
         marker="o",
     )
-    axes[1].axvspan(2, 4, color="green", alpha=0.15, label="2-4 turn range")
-    axes[1].set_xlabel("Total rotations during slide")
-    axes[1].set_ylabel("Final lateral displacement [m]")
-    axes[1].set_title("Side drift versus total rotations")
-    axes[1].grid(True, alpha=0.3)
-    axes[1].legend()
-    figure.suptitle("Sensitivity of curling drift to initial spin")
+    axis.axvspan(2, 4, color="green", alpha=0.15, label="2–4 оборота")
+    axis.set_xlabel("Число оборотов во время скольжения")
+    axis.set_ylabel("Боковое смещение [м]")
+    axis.set_title(f"Смещение при разных оборотах (β={ASYMMETRY_BETA:g})")
+    axis.grid(True, alpha=0.3)
+    axis.legend()
     figure.tight_layout()
     figure_path = save_figure(figure, "sweep_spin.png")
 
@@ -73,9 +62,9 @@ def main():
     print(f"Figure: {figure_path}")
     for row in rows:
         print(
-            f"omega0={row['initial_omega_rad_s']:.2f} rad/s, "
-            f"turns={row['total_rotations']:.3f}, "
-            f"lateral={row['lateral_displacement_m']:.4f} m"
+            f"начальное вращение={row['initial_omega_rad_s']:.2f} рад/с, "
+            f"обороты={row['total_rotations']:.3f}, "
+            f"смещение={row['lateral_displacement_m']:.4f} м"
         )
 
 
