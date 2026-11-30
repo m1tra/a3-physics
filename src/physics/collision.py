@@ -57,66 +57,77 @@ def find_collision_time(
     if g0 <= 0:
         return None
 
-    times = np.linspace(0.0, dt, n_samples + 1)
-    previous_time = times[0]
-    previous_gap = g0
-    golden_ratio = (np.sqrt(5.0) - 1.0) / 2.0
+    times = np.linspace(0.0, dt, 2 * n_samples + 1)
+    gaps = np.array([gap(sample_time) for sample_time in times])
 
-    for current_time in times[1:]:
-        current_gap = gap(current_time)
-
-        if previous_gap <= 0:
-            minimum_time = previous_time
-        else:
-            # Golden-section minimization catches a collision even when both
-            # sampled endpoints are separated and the stones pass through.
-            left = previous_time
-            right = current_time
-            x1 = right - golden_ratio * (right - left)
-            x2 = left + golden_ratio * (right - left)
-            f1 = gap(x1)
-            f2 = gap(x2)
-
-            while right - left > tolerance:
-                if f1 <= f2:
-                    right = x2
-                    x2 = x1
-                    f2 = f1
-                    x1 = right - golden_ratio * (right - left)
-                    f1 = gap(x1)
-                else:
-                    left = x1
-                    x1 = x2
-                    f1 = f2
-                    x2 = left + golden_ratio * (right - left)
-                    f2 = gap(x2)
-
-            minimum_time = 0.5 * (left + right)
-
-        minimum_gap = gap(minimum_time)
-
-        if current_gap <= 0:
-            bracket_left = previous_time
-            bracket_right = current_time
-        elif minimum_gap <= 0:
-            bracket_left = previous_time
-            bracket_right = minimum_time
-        else:
-            previous_time = current_time
-            previous_gap = current_gap
-            continue
-
-        while bracket_right - bracket_left > tolerance:
-            middle = 0.5 * (bracket_left + bracket_right)
-
+    def refine_contact(left, right):
+        while right - left > tolerance:
+            middle = 0.5 * (left + right)
             if gap(middle) > 0:
-                bracket_left = middle
+                left = middle
             else:
-                bracket_right = middle
-
-        collision_time = 0.5 * (bracket_left + bracket_right)
+                right = middle
+        collision_time = 0.5 * (left + right)
         s1, s2 = states_at(collision_time)
         return collision_time, s1, s2
+
+    # Sampled sign changes give a direct, cheap bracket for first contact.
+    for index in range(1, len(times)):
+        if gaps[index] <= 0:
+            return refine_contact(times[index - 1], times[index])
+
+    # For nearly straight motion, the relative-velocity projection finds a
+    # narrow pass-through even when no uniform sample lands inside the impact.
+    relative_position = np.asarray(state2[:2]) - np.asarray(state1[:2])
+    relative_velocity = np.asarray(state2[2:4]) - np.asarray(state1[2:4])
+    relative_speed_squared = float(np.dot(relative_velocity, relative_velocity))
+    if relative_speed_squared > 0:
+        closest_time = float(np.clip(
+            -np.dot(relative_position, relative_velocity) / relative_speed_squared,
+            0.0,
+            dt,
+        ))
+        if closest_time > 0 and gap(closest_time) <= 0:
+            return refine_contact(0.0, closest_time)
+
+    local_minima = [
+        index
+        for index in range(1, len(times) - 1)
+        if gaps[index] <= gaps[index - 1] and gaps[index] <= gaps[index + 1]
+    ]
+    golden_ratio = (np.sqrt(5.0) - 1.0) / 2.0
+
+    for index in local_minima:
+        left = times[index - 1]
+        right = times[index + 1]
+        x1 = right - golden_ratio * (right - left)
+        x2 = left + golden_ratio * (right - left)
+        f1 = gap(x1)
+        f2 = gap(x2)
+
+        while right - left > tolerance:
+            if f1 <= f2:
+                right = x2
+                x2 = x1
+                f2 = f1
+                x1 = right - golden_ratio * (right - left)
+                f1 = gap(x1)
+            else:
+                left = x1
+                x1 = x2
+                f1 = f2
+                x2 = left + golden_ratio * (right - left)
+                f2 = gap(x2)
+
+        minimum_time = 0.5 * (left + right)
+        if gap(minimum_time) > 0:
+            continue
+
+        bracket_left = times[index - 1]
+        bracket_right = minimum_time
+        if gap(bracket_left) <= 0:
+            continue
+        return refine_contact(bracket_left, bracket_right)
 
     return None
 

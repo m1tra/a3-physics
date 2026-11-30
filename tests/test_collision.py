@@ -6,6 +6,9 @@ from physics.collision import (
     collision_timestep_limit,
     find_collision_time,
 )
+from config import SimulationParams
+from numerics.quadrature import integrate_gauss_legendre
+from simulation.multi_stone import simulate_multiple_stones
 
 
 def _linear_advance(state, start_time, elapsed):
@@ -112,3 +115,56 @@ def test_apply_collision_conserves_linear_and_angular_momentum():
     assert after_angular == pytest.approx(before_angular)
     assert result1[4] != 0.0
     assert result2[4] != 0.0
+
+
+def test_multi_stone_simulation_resolves_impact_and_records_event():
+    params = SimulationParams(
+        outer_radius=0.145,
+        mu0=0.0,
+        beta=0.0,
+        gamma=0.0,
+    )
+    result = simulate_multiple_stones(
+        initial_states=np.array([
+            [0.0, 0.0, 3.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0, 0.0, 0.0],
+        ]),
+        params=params,
+        quadrature_method=integrate_gauss_legendre,
+        n_steps=4,
+        step_init=0.5,
+        max_time=0.5,
+        velocity_tolerance=1e-5,
+        omega_tolerance=1e-5,
+        restitution=1.0,
+        mu_hit=0.0,
+    )
+
+    assert len(result.collision_events) == 1
+    event_time, first, second = result.collision_events[0]
+    assert event_time == pytest.approx((1.0 - 2 * params.outer_radius) / 3.0)
+    assert (first, second) == (0, 1)
+    np.testing.assert_allclose(result.states[-1, 0, 2:4], [0.0, 0.0], atol=1e-5)
+    np.testing.assert_allclose(result.states[-1, 1, 2:4], [3.0, 0.0], atol=1e-5)
+    assert result.minimum_clearances[0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_multi_stone_simulation_resolves_initial_contact():
+    params = SimulationParams(mu0=0.0, beta=0.0, gamma=0.0)
+    result = simulate_multiple_stones(
+        initial_states=np.array([
+            [0.0, 0.0, 1.0, 0.0, 0.0],
+            [2 * params.outer_radius, 0.0, 0.0, 0.0, 0.0],
+        ]),
+        params=params,
+        quadrature_method=integrate_gauss_legendre,
+        n_steps=4,
+        step_init=0.01,
+        max_time=0.01,
+        restitution=1.0,
+        mu_hit=0.0,
+    )
+
+    assert result.collision_events[0] == (0.0, 0, 1)
+    np.testing.assert_allclose(result.states[-1, 0, 2:4], [0.0, 0.0], atol=1e-8)
+    np.testing.assert_allclose(result.states[-1, 1, 2:4], [1.0, 0.0], atol=1e-8)

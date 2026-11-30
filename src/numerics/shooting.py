@@ -1,7 +1,13 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 import numpy as np
 from simulation.single_stone import Trajectory, simulate_single_stone
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from simulation.multi_stone import MultiStoneTrajectory
 
 
 @dataclass
@@ -11,6 +17,9 @@ class ShootingSolution:
     trajectory: Trajectory
     position_error: float
     minimum_obstacle_clearance: float
+    collision_events: list[tuple[float, int, int]]
+    target_stone_trajectory: Trajectory | None
+    multi_trajectory: MultiStoneTrajectory | None
 
 
 def calculate_jacobian(func, q, eps=1e-5):
@@ -132,12 +141,17 @@ def shoot_to_target(
     integration_tolerance=1e-5,
     position_tolerance=0.01,
     max_iter=30,
+    collision_restitution=0.5,
+    collision_friction=0.1,
+    target_stone_index=None,
+    collision_step=None,
 ):
-    """Find launch speed and angle that stop a stone at a target position.
+    """Find launch speed and angle for a delivery or take-out shot.
 
     The angle is measured in radians counterclockwise from the positive x-axis.
-    Obstacles are stationary stone centers; a returned path clears each obstacle
-    by at least the sum of the two stone radii.
+    Obstacle positions are initial centers of stones participating in the
+    collision-aware simulation. ``target_stone_index`` selects which obstacle
+    stone's final position the Newton solve should match.
     """
     start = np.asarray(start_position, dtype=float)
     target = np.asarray(target_position, dtype=float)
@@ -160,6 +174,11 @@ def shoot_to_target(
         raise ValueError("obstacle_positions must have shape (n, 2)")
     if not np.all(np.isfinite(obstacles)):
         raise ValueError("obstacle positions must be finite")
+    if target_stone_index is not None:
+        if not isinstance(target_stone_index, (int, np.integer)):
+            raise ValueError("target_stone_index must be an integer")
+        if target_stone_index < 0 or target_stone_index >= obstacles.shape[0]:
+            raise ValueError("target_stone_index must identify an obstacle stone")
 
     clearance_radius = (
         params.outer_radius if stone_radius is None else float(stone_radius)
@@ -168,8 +187,15 @@ def shoot_to_target(
         raise ValueError("stone_radius must be positive")
     if position_tolerance <= 0:
         raise ValueError("position_tolerance must be positive")
+    if collision_step is not None and collision_step <= 0:
+        raise ValueError("collision_step must be positive")
 
-    last_evaluation = {"parameters": None, "trajectory": None}
+    last_evaluation = {
+        "parameters": None,
+        "trajectory": None,
+        "multi_trajectory": None,
+        "target_stone_trajectory": None,
+    }
 
     def simulate_launch(parameters):
         speed, angle = parameters
@@ -180,20 +206,56 @@ def shoot_to_target(
             speed * np.sin(angle),
             initial_omega,
         ])
-        trajectory = simulate_single_stone(
-            initial_state=initial_state,
-            params=params,
-            quadrature_method=quadrature_method,
-            n_steps=n_steps,
-            step_init=step_init,
-            max_time=max_time,
-            velocity_tolerance=velocity_tolerance,
-            omega_tolerance=omega_tolerance,
-            tol=integration_tolerance,
-        )
+        multi_trajectory = None
+        if obstacles.size:
+            from simulation.multi_stone import simulate_multiple_stones
+
+            initial_stones = np.vstack((
+                initial_state,
+                np.column_stack((
+                    obstacles,
+                    np.zeros((obstacles.shape[0], 3)),
+                )),
+            ))
+            multi_trajectory = simulate_multiple_stones(
+                initial_states=initial_stones,
+                params=params,
+                quadrature_method=quadrature_method,
+                n_steps=n_steps,
+                step_init=(
+                    params.dt_max if collision_step is None else collision_step
+                ),
+                max_time=max_time,
+                velocity_tolerance=velocity_tolerance,
+                omega_tolerance=omega_tolerance,
+                restitution=collision_restitution,
+                mu_hit=collision_friction,
+                stone_radius=clearance_radius,
+            )
+            trajectory = multi_trajectory.stone_trajectories[0]
+            target_stone_trajectory = (
+                None
+                if target_stone_index is None
+                else multi_trajectory.stone_trajectories[target_stone_index + 1]
+            )
+        else:
+            trajectory = simulate_single_stone(
+                initial_state=initial_state,
+                params=params,
+                quadrature_method=quadrature_method,
+                n_steps=n_steps,
+                step_init=step_init,
+                max_time=max_time,
+                velocity_tolerance=velocity_tolerance,
+                omega_tolerance=omega_tolerance,
+                tol=integration_tolerance,
+            )
+            target_stone_trajectory = None
         last_evaluation["parameters"] = np.array(parameters, dtype=float).copy()
         last_evaluation["trajectory"] = trajectory
-        return trajectory
+        last_evaluation["multi_trajectory"] = multi_trajectory
+        last_evaluation["target_stone_trajectory"] = target_stone_trajectory
+        return target_stone_trajectory or trajectory
 
     def residual(parameters):
         trajectory = simulate_launch(parameters)
@@ -207,37 +269,66 @@ def shoot_to_target(
     )
     speed, angle = solution
     trajectory = last_evaluation["trajectory"]
+    multi_trajectory = last_evaluation["multi_trajectory"]
+    target_stone_trajectory = last_evaluation["target_stone_trajectory"]
     evaluated_parameters = last_evaluation["parameters"]
     if not np.array_equal(evaluated_parameters, solution):
-        trajectory = simulate_launch(solution)
+        simulate_launch(solution)
+        trajectory = last_evaluation["trajectory"]
+        multi_trajectory = last_evaluation["multi_trajectory"]
+        target_stone_trajectory = last_evaluation["target_stone_trajectory"]
 
-    final_speed = float(trajectory.speed[-1])
+    objective_trajectory = target_stone_trajectory or trajectory
+    final_speed = float(objective_trajectory.speed[-1])
     if (
         final_speed > velocity_tolerance
-        or abs(float(trajectory.omega[-1])) > omega_tolerance
+        or abs(float(objective_trajectory.omega[-1])) > omega_tolerance
     ):
         raise RuntimeError(
             "The stone did not stop before max_time; increase max_time "
             "or check the physical parameters"
         )
-
-    path = np.column_stack((trajectory.x, trajectory.y))
-    minimum_clearance = float("inf")
-    for obstacle in obstacles:
-        clearance = (
-            _minimum_distance_to_path(path, obstacle) - 2.0 * clearance_radius
-        )
-        minimum_clearance = min(minimum_clearance, clearance)
-        if clearance < 0:
+    if target_stone_index is not None:
+        target_simulation_index = target_stone_index + 1
+        if not any(
+            target_simulation_index in event[1:]
+            for event in multi_trajectory.collision_events
+        ):
             raise RuntimeError(
-                "Newton converged to a shot that collides with an obstacle; "
-                "try an initial angle on the other side of the defender"
+                "The shot did not collide with the selected target stone; "
+                "try a different initial speed and angle"
             )
+
+    collision_events = []
+    if multi_trajectory is None:
+        path = np.column_stack((trajectory.x, trajectory.y))
+        minimum_clearance = float("inf")
+        for obstacle in obstacles:
+            clearance = (
+                _minimum_distance_to_path(path, obstacle)
+                - 2.0 * clearance_radius
+            )
+            minimum_clearance = min(minimum_clearance, clearance)
+            if clearance < 0:
+                raise RuntimeError(
+                    "Newton converged to a shot that collides with an obstacle; "
+                    "try an initial angle on the other side of the defender"
+                )
+    else:
+        minimum_clearance = float(np.min(
+            multi_trajectory.minimum_clearances[0]
+        ))
+        collision_events = multi_trajectory.collision_events
 
     return ShootingSolution(
         speed=float(speed),
         angle=float(angle),
         trajectory=trajectory,
-        position_error=float(np.linalg.norm(trajectory.final_position - target)),
+        position_error=float(
+            np.linalg.norm(objective_trajectory.final_position - target)
+        ),
         minimum_obstacle_clearance=minimum_clearance,
+        collision_events=collision_events,
+        target_stone_trajectory=target_stone_trajectory,
+        multi_trajectory=multi_trajectory,
     )

@@ -14,6 +14,7 @@ def main():
         obstacle_positions=[[14.0, 0.45]],
         n_steps=8,
         step_init=0.03,
+        collision_step=0.03,
         max_time=30.0,
         velocity_tolerance=0.02,
         omega_tolerance=0.02,
