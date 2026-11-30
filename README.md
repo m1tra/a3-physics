@@ -2,7 +2,11 @@
 
 - Лучшие друзья: Илья и Влад
 
-Материалы к защите: [презентация](presentation/curling_defense.pptx) и [шпаргалка докладчика](presentation/speaker_notes.md).
+Материалы к сдаче и защите:
+
+- [Отчёт PDF](report.pdf) и [исходник отчёта LaTeX](report.tex).
+- [Презентация защиты PDF](presentation/curling_defense.pdf) и [исходник PowerPoint](presentation/curling_defense.pptx).
+- [Шпаргалка докладчика](presentation/speaker_notes.md).
 
 ---
 
