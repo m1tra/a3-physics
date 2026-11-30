@@ -6,6 +6,7 @@ import pytest
 from config import SimulationParams
 from numerics.shooting import (
     _minimum_distance_to_path,
+    broyden_method,
     newton_method,
     shoot_to_target,
 )
@@ -13,6 +14,15 @@ from numerics.shooting import (
 
 def test_newton_method_solves_system_with_different_parameter_scales():
     solution = newton_method(
+        lambda q: np.array([q[0] ** 2 - 4.0, q[1] - 0.25]),
+        q0=np.array([1.0, 1.0]),
+    )
+
+    np.testing.assert_allclose(solution, [2.0, 0.25], atol=1e-5)
+
+
+def test_broyden_method_solves_nonlinear_system():
+    solution = broyden_method(
         lambda q: np.array([q[0] ** 2 - 4.0, q[1] - 0.25]),
         q0=np.array([1.0, 1.0]),
     )

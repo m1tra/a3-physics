@@ -100,6 +100,76 @@ def newton_method(func, q0, tol=1e-5, max_iter=30):
     raise RuntimeError("Maximum number of iterations reached")
 
 
+def broyden_method(func, q0, tol=1e-5, max_iter=30, eps=1e-5):
+    """Solve a square nonlinear system with Broyden's first method."""
+    q = np.asarray(q0, dtype=float).copy()
+    if q.ndim != 1 or q.size == 0:
+        raise ValueError("q0 must be a non-empty one-dimensional array")
+    if tol <= 0 or eps <= 0:
+        raise ValueError("tol and eps must be positive")
+    if max_iter < 1:
+        raise ValueError("max_iter must be at least 1")
+    if q[0] <= 0:
+        raise ValueError("the first parameter in q0 must be positive")
+
+    residual = np.asarray(func(q), dtype=float)
+    if residual.ndim != 1 or residual.size != q.size:
+        raise ValueError("func must return a vector matching q0's shape")
+    if not np.all(np.isfinite(residual)):
+        raise RuntimeError("Function returned non-finite residuals")
+    if np.linalg.norm(residual) < tol:
+        return q
+
+    jacobian = calculate_jacobian(func, q, eps=eps)
+    for _ in range(max_iter):
+        if not np.all(np.isfinite(jacobian)):
+            jacobian = calculate_jacobian(func, q, eps=eps)
+        try:
+            direction = np.linalg.solve(jacobian, residual)
+        except np.linalg.LinAlgError:
+            jacobian = calculate_jacobian(func, q, eps=eps)
+            try:
+                direction = np.linalg.solve(jacobian, residual)
+            except np.linalg.LinAlgError as error:
+                raise RuntimeError("Broyden Jacobian is singular") from error
+
+        old_error = np.linalg.norm(residual)
+        alpha = 1.0
+        while alpha > 1e-4:
+            candidate = q - alpha * direction
+            if candidate[0] <= 0:
+                alpha *= 0.5
+                continue
+            candidate_residual = np.asarray(func(candidate), dtype=float)
+            if (
+                np.all(np.isfinite(candidate_residual))
+                and np.linalg.norm(candidate_residual) < old_error
+            ):
+                break
+            alpha *= 0.5
+
+        if alpha <= 1e-4:
+            raise RuntimeError("Broyden method did not converge")
+
+        step = candidate - q
+        residual_change = candidate_residual - residual
+        denominator = float(np.dot(step, step))
+        if denominator > np.finfo(float).eps:
+            jacobian += np.outer(
+                residual_change - jacobian @ step,
+                step,
+            ) / denominator
+        else:
+            jacobian = calculate_jacobian(func, candidate, eps=eps)
+
+        q = candidate
+        residual = candidate_residual
+        if np.linalg.norm(residual) < tol:
+            return q
+
+    raise RuntimeError("Broyden method reached maximum iterations")
+
+
 def _minimum_distance_to_path(path, point):
     path = np.asarray(path, dtype=float)
     point = np.asarray(point, dtype=float)
@@ -145,6 +215,7 @@ def shoot_to_target(
     collision_friction=0.1,
     target_stone_index=None,
     collision_step=None,
+    root_solver=newton_method,
 ):
     """Find launch speed and angle for a delivery or take-out shot.
 
@@ -261,7 +332,7 @@ def shoot_to_target(
         trajectory = simulate_launch(parameters)
         return trajectory.final_position - target
 
-    solution = newton_method(
+    solution = root_solver(
         residual,
         guess,
         tol=position_tolerance,

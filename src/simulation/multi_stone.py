@@ -179,6 +179,11 @@ def simulate_multiple_stones(
     derivatives_by_stone = [make_derivative() for _ in states]
 
     while time < max_time:
+        if np.all(
+            np.linalg.norm(states[:, 2:4], axis=1) <= velocity_tolerance
+        ) and np.all(np.abs(states[:, 4]) <= omega_tolerance):
+            break
+
         step = min(step_init, max_time - time)
         remaining = step
         step_collisions = 0
